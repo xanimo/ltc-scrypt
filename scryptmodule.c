@@ -18,25 +18,6 @@
 
 #include "scrypt.h"
 
-/*
-static PyObject *scrypt_getpowhash(PyObject *self, PyObject *args)
-{
-    char *output;
-    PyObject *value;
-    PyStringObject *input;
-    if (!PyArg_ParseTuple(args, "S", &input))
-        return NULL;
-    Py_INCREF(input);
-    output = PyMem_Malloc(32);
-
-    scrypt_1024_1_1_256((char *)PyString_AsString((PyObject*) input), output);
-    Py_DECREF(input);
-    value = Py_BuildValue("s#", output, 32);
-    PyMem_Free(output);
-    return value;
-}
-*/
-
 static PyObject *scrypt_getpowhash(PyObject *self, PyObject *args, PyObject* kwargs) {
     char *input;
     Py_ssize_t inputlen;
