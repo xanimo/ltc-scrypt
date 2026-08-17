@@ -18,6 +18,11 @@
 
 #include "scrypt.h"
 
+/* scrypt_1024_1_1_256 reads a fixed size block header and writes a digest of
+   fixed size; neither length is carried in the call. */
+#define SCRYPT_INPUT_LEN 80
+#define SCRYPT_OUTPUT_LEN 32
+
 /*
 static PyObject *scrypt_getpowhash(PyObject *self, PyObject *args)
 {
@@ -50,7 +55,19 @@ static PyObject *scrypt_getpowhash(PyObject *self, PyObject *args, PyObject* kwa
         return NULL;
     }
 
-    outbuf = PyMem_Malloc(32);
+    /* Bound first: the hash reads SCRYPT_INPUT_LEN bytes whatever we pass. */
+    if (inputlen != SCRYPT_INPUT_LEN) {
+        PyErr_Format(PyExc_ValueError,
+                     "input must be exactly %d bytes, got %zd",
+                     SCRYPT_INPUT_LEN, inputlen);
+        return NULL;
+    }
+
+    outbuf = PyMem_Malloc(SCRYPT_OUTPUT_LEN);
+    if (outbuf == NULL) {
+        return PyErr_NoMemory();
+    }
+
     Py_BEGIN_ALLOW_THREADS;
     
     scrypt_1024_1_1_256(input, outbuf);
@@ -59,8 +76,8 @@ static PyObject *scrypt_getpowhash(PyObject *self, PyObject *args, PyObject* kwa
 
     PyObject *value = NULL;
     
-    value = Py_BuildValue("y#", outbuf, 32);
-    
+    value = Py_BuildValue("y#", outbuf, SCRYPT_OUTPUT_LEN);
+
     PyMem_Free(outbuf);
     return value;
 }

@@ -31,9 +31,19 @@ EXPECTED = [
     "000000000018f0b426a4afc7130ccb47fa02af730d345b4fe7c7724d3800ec8c"
 ]
 
+# Anything but a full block header made the hash read past the input buffer.
+INVALID_LENGTHS = [0, 1, 32, 79, 81, 160]
+
 def check_scrypt(input, expected):
     output = ltc_scrypt.getPoWHash(input)
     assert expected == output, f"expected {expected}, got {output}"
+
+def check_rejects(length):
+    try:
+        ltc_scrypt.getPoWHash(bytes(length))
+    except ValueError:
+        return
+    raise AssertionError(f"expected ValueError for a {length} byte input")
 
 def run_test():
     if len(INPUT) != len(EXPECTED):
@@ -41,6 +51,9 @@ def run_test():
 
     for i in range(len(INPUT)):
         check_scrypt(bytes.fromhex(INPUT[i]), bytes.fromhex(EXPECTED[i])[::-1])
+
+    for length in INVALID_LENGTHS:
+        check_rejects(length)
 
     print("test successful.")
 
