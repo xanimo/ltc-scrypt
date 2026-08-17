@@ -1,8 +1,5 @@
 [build-system]
-requires = [
-    "setuptools>=68",
-    "wheel",
-    "importlib-metadata>=4.4; python_version<'3.8'"
-]
+# 40.8.0 is the oldest setuptools exposing the PEP 517 backend, and keeping the
+# floor there leaves python3.6 buildable: pypi serves it nothing above 59.6.0.
+requires = ["setuptools>=40.8.0", "wheel"]
 build-backend = "setuptools.build_meta"
-
