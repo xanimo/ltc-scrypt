@@ -12,6 +12,7 @@ on:
 
 jobs:
   build:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,36 +21,47 @@ jobs:
           - focal-py38-gcc9
           - jammy-py310-gcc11
           - jammy-py310-clang14
+          - noble-py312-gcc13
         include:
           - name: bionic-py36-gcc7
-            host: ubuntu-18.04
-            packages: python3 python3-distutils python3.6-dev gcc-7-multilib
+            image: ubuntu:18.04
+            packages: python3 python3-dev python3-distutils python3-pip python3-setuptools gcc
+            cc: gcc
           - name: focal-py38-gcc9
-            host: ubuntu-20.04
-            packages: python3 python3-distutils python3.8-dev gcc-9-multilib
+            image: ubuntu:20.04
+            packages: python3 python3-dev python3-distutils python3-pip python3-setuptools gcc
+            cc: gcc
           - name: jammy-py310-gcc11
-            host: ubuntu-22.04
-            packages: python3 python3-distutils python3.10-dev gcc-11-multilib
+            image: ubuntu:22.04
+            packages: python3 python3-dev python3-distutils python3-pip python3-setuptools gcc
+            cc: gcc
           - name: jammy-py310-clang14
-            host: ubuntu-22.04
-            packages: python3 python3-distutils python3.10-dev clang-14
-            preinstall: |
-              sudo rm -f /usr/bin/x86_64-linux-gnu-gcc
-              sudo ln -s /usr/bin/clang-14 /usr/bin/x86_64-linux-gnu-gcc
-    runs-on: ${{ matrix.host }}
+            image: ubuntu:22.04
+            packages: python3 python3-dev python3-distutils python3-pip python3-setuptools clang-14
+            cc: clang-14
+          - name: noble-py312-gcc13
+            image: ubuntu:24.04
+            packages: python3 python3-dev python3-pip python3-setuptools gcc
+            cc: gcc
+            # Noble marks its interpreter externally managed (PEP 668).
+            pipflags: --break-system-packages
+
+    # The workspace is checked out on the host and built inside the container,
+    # because bionic's glibc 2.27 cannot run the Node20 checkout action.
+    runs-on: ubuntu-24.04
     steps:
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install ${{ matrix.packages }}
-      - name: Prepare environment
-        if: ${{ matrix.preinstall }}
-        run: ${{ matrix.preinstall }}
       - name: Checkout
-        uses: actions/checkout@v2
-      - name: Build wrapper
+        uses: actions/checkout@v4
+
+      - name: Build and test wrapper
         run: |
-          python3 setup.py install --user
-      - name: Test wrapper
-        run: |
-          python3 test.py
+          docker run --rm --volume "$PWD:/src" --workdir /src \
+            --env DEBIAN_FRONTEND=noninteractive \
+            --env CC="${{ matrix.cc }}" \
+            --env LDSHARED="${{ matrix.cc }} -shared" \
+            ${{ matrix.image }} sh -e -c '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends ${{ matrix.packages }}
+              python3 -m pip install --user ${{ matrix.pipflags }} .
+              python3 test.py
+            '
